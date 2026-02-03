@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Bulk Sender</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>WhatsApp Bulk Sender</h1>
+            <p class="subtitle">Send bulk messages using your WhatsApp</p>
+            <div id="connectionStatus" class="connection-status disconnected">
+                <span class="status-dot"></span>
+                <span class="status-text">Disconnected</span>
+            </div>
+        </header>
+
+        <!-- QR Code Login Section -->
+        <div id="qrSection" class="qr-section">
+            <div class="qr-container">
+                <h2>Connect WhatsApp</h2>
+                <div id="qrLoading" class="qr-loading">
+                    <div class="spinner"></div>
+                    <p>Initializing WhatsApp...</p>
+                </div>
+                <div id="qrCode" class="qr-code" style="display: none;">
+                    <img id="qrImage" src="" alt="QR Code">
+                    <p>Scan this QR code with WhatsApp</p>
+                    <small>Open WhatsApp → Settings → Linked Devices → Link a Device</small>
+                </div>
+                <div id="connectedInfo" class="connected-info" style="display: none;">
+                    <div class="user-avatar">✓</div>
+                    <p class="user-name"></p>
+                    <p class="user-number"></p>
+                    <button class="btn btn-secondary" id="logoutBtn">Disconnect</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main App (shown when connected) -->
+        <div id="mainApp" style="display: none;">
+            <!-- Tabs -->
+            <nav class="tabs">
+                <button class="tab active" data-tab="csv">Upload CSV</button>
+                <button class="tab" data-tab="manual">Manual Entry</button>
+                <button class="tab" data-tab="templates">Templates</button>
+                <button class="tab" data-tab="settings">Settings</button>
+            </nav>
+
+            <!-- CSV Upload Tab -->
+            <section id="csv-tab" class="tab-content active">
+                <div class="upload-area" id="dropZone">
+                    <div class="upload-icon">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                    </div>
+                    <p>Drag & drop your CSV file here</p>
+                    <p class="or">or</p>
+                    <input type="file" id="csvFile" accept=".csv" hidden>
+                    <button class="btn btn-primary" onclick="document.getElementById('csvFile').click()">Browse Files</button>
+                    <p class="file-hint">CSV should have columns: phone, message (or name, phone with template)</p>
+                </div>
+
+                <div id="csvPreview" class="preview-section" style="display: none;">
+                    <div class="preview-header">
+                        <h3>Preview (<span id="contactCount">0</span> contacts)</h3>
+                        <div class="preview-actions">
+                            <select id="templateSelect">
+                                <option value="">Use message from CSV</option>
+                            </select>
+                            <button class="btn btn-secondary" id="clearCsv">Clear</button>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table id="previewTable">
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" id="selectAll" checked></th>
+                                    <th>Phone</th>
+                                    <th>Message</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="send-actions">
+                        <button class="btn btn-primary btn-large" id="sendBulkBtn">
+                            <span>Send Messages</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Manual Entry Tab -->
+            <section id="manual-tab" class="tab-content">
+                <div class="manual-entry">
+                    <div class="form-group">
+                        <label for="manualPhone">Phone Number</label>
+                        <input type="text" id="manualPhone" placeholder="+1234567890">
+                    </div>
+                    <div class="form-group">
+                        <label for="manualMessage">Message</label>
+                        <textarea id="manualMessage" rows="4" placeholder="Enter your message..."></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-secondary" id="addToList">Add to List</button>
+                        <button class="btn btn-primary" id="sendSingle">Send Now</button>
+                    </div>
+                </div>
+
+                <div class="divider">
+                    <span>OR</span>
+                </div>
+
+                <div class="bulk-entry">
+                    <h3>Bulk Add Numbers</h3>
+                    <div class="form-group">
+                        <label for="bulkNumbers">Phone Numbers (one per line)</label>
+                        <textarea id="bulkNumbers" rows="5" placeholder="+1234567890&#10;+0987654321&#10;+1122334455"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="bulkMessage">Message for All</label>
+                        <textarea id="bulkMessage" rows="3" placeholder="Message to send to all numbers..."></textarea>
+                    </div>
+                    <button class="btn btn-secondary" id="addBulkToList">Add All to List</button>
+                </div>
+
+                <div id="manualList" class="contact-list" style="display: none;">
+                    <div class="list-header">
+                        <h3>Contact List (<span id="manualCount">0</span>)</h3>
+                        <button class="btn btn-secondary btn-small" id="clearManualList">Clear All</button>
+                    </div>
+                    <div class="table-container">
+                        <table id="manualTable">
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" id="selectAllManual" checked></th>
+                                    <th>Phone</th>
+                                    <th>Message</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div class="send-actions">
+                        <button class="btn btn-primary btn-large" id="sendManualBulkBtn">
+                            <span>Send All Messages</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Templates Tab -->
+            <section id="templates-tab" class="tab-content">
+                <div class="template-editor-advanced">
+                    <div class="editor-header">
+                        <h3>Create Template</h3>
+                    </div>
+                    
+                    <!-- Template Type Selection -->
+                    <div class="template-type-selector">
+                        <label>Template Type</label>
+                        <div class="type-options">
+                            <button class="type-btn active" data-type="text">
+                                <span class="type-icon">📝</span>
+                                <span>Text</span>
+                            </button>
+                            <button class="type-btn" data-type="media">
+                                <span class="type-icon">🖼️</span>
+                                <span>Media</span>
+                            </button>
+                            <button class="type-btn" data-type="document">
+                                <span class="type-icon">📄</span>
+                                <span>Document</span>
+                            </button>
+                            <button class="type-btn" data-type="location">
+                                <span class="type-icon">📍</span>
+                                <span>Location</span>
+                            </button>
+                            <button class="type-btn" data-type="contact">
+                                <span class="type-icon">👤</span>
+                                <span>Contact</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="editor-main">
+                        <div class="editor-left">
+                            <!-- Basic Info -->
+                            <div class="form-group">
+                                <label for="templateName">Template Name *</label>
+                                <input type="text" id="templateName" placeholder="e.g., welcome_message">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="templateCategory">Category</label>
+                                <select id="templateCategory">
+                                    <option value="general">General</option>
+                                    <option value="marketing">Marketing</option>
+                                    <option value="notification">Notification</option>
+                                    <option value="support">Support</option>
+                                    <option value="greeting">Greeting</option>
+                                    <option value="followup">Follow-up</option>
+                                </select>
+                            </div>
+
+                            <!-- Media URL (shown for media/document types) -->
+                            <div class="form-group media-field" style="display: none;">
+                                <label for="templateMediaUrl">Media URL</label>
+                                <input type="text" id="templateMediaUrl" placeholder="https://example.com/image.jpg">
+                                <small>Enter URL to image, video, or document</small>
+                            </div>
+
+                            <!-- Location fields (shown for location type) -->
+                            <div class="location-fields" style="display: none;">
+                                <div class="form-group">
+                                    <label for="templateLatitude">Latitude</label>
+                                    <input type="text" id="templateLatitude" placeholder="37.7749">
+                                </div>
+                                <div class="form-group">
+                                    <label for="templateLongitude">Longitude</label>
+                                    <input type="text" id="templateLongitude" placeholder="-122.4194">
+                                </div>
+                                <div class="form-group">
+                                    <label for="templateLocationName">Location Name</label>
+                                    <input type="text" id="templateLocationName" placeholder="Office Location">
+                                </div>
+                            </div>
+
+                            <!-- Contact fields (shown for contact type) -->
+                            <div class="contact-fields" style="display: none;">
+                                <div class="form-group">
+                                    <label for="templateContactName">Contact Name</label>
+                                    <input type="text" id="templateContactName" placeholder="John Doe">
+                                </div>
+                                <div class="form-group">
+                                    <label for="templateContactPhone">Contact Phone</label>
+                                    <input type="text" id="templateContactPhone" placeholder="+1234567890">
+                                </div>
+                            </div>
+
+                            <!-- Message Content -->
+                            <div class="form-group">
+                                <label>Message Content *</label>
+                                
+                                <!-- Formatting Toolbar -->
+                                <div class="formatting-toolbar">
+                                    <button type="button" class="format-btn" data-format="bold" title="Bold">
+                                        <strong>B</strong>
+                                    </button>
+                                    <button type="button" class="format-btn" data-format="italic" title="Italic">
+                                        <em>I</em>
+                                    </button>
+                                    <button type="button" class="format-btn" data-format="strike" title="Strikethrough">
+                                        <s>S</s>
+                                    </button>
+                                    <button type="button" class="format-btn" data-format="mono" title="Monospace">
+                                        <code>&lt;/&gt;</code>
+                                    </button>
+                                    <span class="toolbar-divider"></span>
+                                    <button type="button" class="format-btn emoji-btn" id="emojiPickerBtn" title="Emoji">
+                                        😀
+                                    </button>
+                                    <span class="toolbar-divider"></span>
+                                    <button type="button" class="format-btn var-btn" id="addVariableBtn" title="Add Variable">
+                                        {x}
+                                    </button>
+                                </div>
+                                
+                                <textarea id="templateContent" rows="6" placeholder="Hello {{name}}! 👋
+
+Thank you for your interest in {{product}}.
+
+Best regards,
+{{sender_name}}"></textarea>
+                                
+                                <div class="char-count">
+                                    <span id="charCount">0</span>/4096 characters
+                                </div>
+                            </div>
+
+                            <!-- Buttons Section -->
+                            <div class="buttons-section">
+                                <div class="buttons-header">
+                                    <label>Buttons (Optional)</label>
+                                    <div class="button-type-select">
+                                        <select id="buttonType">
+                                            <option value="">No Buttons</option>
+                                            <option value="reply">Reply Options (numbered)</option>
+                                            <option value="cta">Links & Call</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <small class="button-note">💡 Buttons will be converted to clickable text (WhatsApp Web limitation)</small>
+                                
+                                <!-- Reply Buttons -->
+                                <div id="replyButtonsSection" class="button-config" style="display: none;">
+                                    <div class="buttons-list" id="replyButtonsList">
+                                        <div class="button-item">
+                                            <input type="text" class="reply-btn-input" placeholder="Button 1 text" maxlength="20">
+                                            <button type="button" class="remove-btn-item" title="Remove">×</button>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-small btn-secondary" id="addReplyButton">
+                                        + Add Button (max 3)
+                                    </button>
+                                    <small class="button-hint">Reply buttons let recipients quickly respond with predefined options</small>
+                                </div>
+                                
+                                <!-- Call to Action Buttons -->
+                                <div id="ctaButtonsSection" class="button-config" style="display: none;">
+                                    <div class="buttons-list" id="ctaButtonsList">
+                                        <!-- CTA Button Item -->
+                                    </div>
+                                    <div class="cta-add-buttons">
+                                        <button type="button" class="btn btn-small btn-secondary" id="addUrlButton">
+                                            🔗 Add URL Button
+                                        </button>
+                                        <button type="button" class="btn btn-small btn-secondary" id="addCallButton">
+                                            📞 Add Call Button
+                                        </button>
+                                    </div>
+                                    <small class="button-hint">CTA buttons can open URLs or initiate phone calls</small>
+                                </div>
+                            </div>
+
+                            <!-- Footer Section -->
+                            <div class="footer-section">
+                                <div class="form-group">
+                                    <label for="templateFooter">Footer Text (Optional)</label>
+                                    <input type="text" id="templateFooter" placeholder="e.g., Reply STOP to unsubscribe" maxlength="60">
+                                    <small>Footer appears below the message in smaller text</small>
+                                </div>
+                            </div>
+
+                            <!-- Variables Section -->
+                            <div class="variables-section">
+                                <div class="variables-header">
+                                    <label>Variables</label>
+                                    <button type="button" class="btn btn-small btn-secondary" id="addNewVariable">+ Add Variable</button>
+                                </div>
+                                <div id="variablesList" class="variables-list">
+                                    <!-- Variables will be listed here -->
+                                </div>
+                                <div class="common-variables">
+                                    <small>Quick add:</small>
+                                    <button type="button" class="var-tag" data-var="name">name</button>
+                                    <button type="button" class="var-tag" data-var="phone">phone</button>
+                                    <button type="button" class="var-tag" data-var="email">email</button>
+                                    <button type="button" class="var-tag" data-var="company">company</button>
+                                    <button type="button" class="var-tag" data-var="date">date</button>
+                                    <button type="button" class="var-tag" data-var="time">time</button>
+                                </div>
+                            </div>
+
+                            <div class="form-actions">
+                                <button class="btn btn-secondary" id="clearTemplate">Clear</button>
+                                <button class="btn btn-primary" id="saveTemplate">Save Template</button>
+                            </div>
+                        </div>
+
+                        <!-- Live Preview -->
+                        <div class="editor-right">
+                            <div class="preview-panel">
+                                <div class="preview-header">
+                                    <span>Preview</span>
+                                    <button type="button" class="btn btn-small btn-secondary" id="testPreview">Test with Sample Data</button>
+                                </div>
+                                <div class="phone-preview">
+                                    <div class="phone-frame">
+                                        <div class="phone-notch"></div>
+                                        <div class="phone-screen">
+                                            <div class="chat-header">
+                                                <div class="chat-avatar">👤</div>
+                                                <div class="chat-name">Recipient</div>
+                                            </div>
+                                            <div class="chat-messages">
+                                                <div class="message-bubble outgoing" id="previewBubble">
+                                                    <div class="message-media" id="previewMedia" style="display: none;"></div>
+                                                    <div class="message-text" id="previewText">Your message will appear here...</div>
+                                                    <div class="message-time">12:00 PM ✓✓</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Emoji Picker Modal -->
+                <div id="emojiPicker" class="emoji-picker" style="display: none;">
+                    <div class="emoji-categories">
+                        <button class="emoji-cat active" data-category="smileys">😀</button>
+                        <button class="emoji-cat" data-category="gestures">👋</button>
+                        <button class="emoji-cat" data-category="hearts">❤️</button>
+                        <button class="emoji-cat" data-category="objects">📱</button>
+                        <button class="emoji-cat" data-category="symbols">✅</button>
+                    </div>
+                    <div class="emoji-grid" id="emojiGrid">
+                        <!-- Emojis will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Variable Input Modal -->
+                <div id="variableModal" class="modal">
+                    <div class="modal-content modal-small">
+                        <div class="modal-header">
+                            <h3>Add Variable</h3>
+                            <button class="close-btn" id="closeVariableModal">&times;</button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="form-group">
+                                <label for="newVariableName">Variable Name</label>
+                                <input type="text" id="newVariableName" placeholder="e.g., customer_name">
+                                <small>Use lowercase letters, numbers, and underscores only</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="newVariableDefault">Default Value (optional)</label>
+                                <input type="text" id="newVariableDefault" placeholder="e.g., Valued Customer">
+                            </div>
+                            <div class="form-actions">
+                                <button class="btn btn-secondary" id="cancelVariable">Cancel</button>
+                                <button class="btn btn-primary" id="confirmVariable">Add Variable</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Saved Templates -->
+                <div class="template-library">
+                    <div class="library-header">
+                        <h3>Template Library</h3>
+                        <div class="library-filters">
+                            <select id="filterCategory">
+                                <option value="">All Categories</option>
+                                <option value="general">General</option>
+                                <option value="marketing">Marketing</option>
+                                <option value="notification">Notification</option>
+                                <option value="support">Support</option>
+                                <option value="greeting">Greeting</option>
+                                <option value="followup">Follow-up</option>
+                            </select>
+                            <input type="text" id="searchTemplates" placeholder="Search templates...">
+                        </div>
+                    </div>
+                    <div id="templatesList" class="templates-grid">
+                        <p class="empty-state">No templates saved yet. Create your first template above!</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings Tab -->
+            <section id="settings-tab" class="tab-content">
+                <div class="settings-panel">
+                    <h3>Sending Settings</h3>
+                    <div class="form-group">
+                        <label for="messageDelay">Delay Between Messages (seconds)</label>
+                        <input type="number" id="messageDelay" value="30" min="10" max="120">
+                        <small>Recommended: 30-60 seconds to avoid detection. Minimum: 10 seconds.</small>
+                    </div>
+                    
+                    <div class="warning-box">
+                        <h4>⚠️ Important Safety Tips</h4>
+                        <ul>
+                            <li>Use delays of at least 30 seconds between messages</li>
+                            <li>Don't send identical messages to many people</li>
+                            <li>Use templates with personalization ({{name}})</li>
+                            <li>Limit to 50-100 messages per day</li>
+                            <li>Don't send to numbers that never contacted you</li>
+                        </ul>
+                    </div>
+
+                    <div class="connection-panel">
+                        <h3>WhatsApp Connection</h3>
+                        <p>Connected as: <strong id="settingsUserName">-</strong></p>
+                        <p>Number: <strong id="settingsUserNumber">-</strong></p>
+                        <div class="form-actions">
+                            <button class="btn btn-secondary" id="restartConnection">Restart Connection</button>
+                            <button class="btn btn-danger" id="disconnectBtn">Disconnect</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Progress Section -->
+        <div id="progressSection" class="progress-section" style="display: none;">
+            <div class="progress-header">
+                <h3 id="progressTitle">Sending Messages...</h3>
+                <button class="btn btn-secondary btn-small" id="cancelSending">Cancel</button>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-stats">
+                <span class="stat sent"><span id="sentCount">0</span> Sent</span>
+                <span class="stat failed"><span id="failedCount">0</span> Failed</span>
+                <span class="stat pending"><span id="pendingCount">0</span> Pending</span>
+            </div>
+            <div id="waitingInfo" class="waiting-info" style="display: none;">
+                <p>Waiting <span id="waitSeconds">30</span> seconds before next message...</p>
+                <div class="wait-progress">
+                    <div class="wait-fill" id="waitFill"></div>
+                </div>
+            </div>
+            <div class="progress-actions" id="progressActions" style="display: none;">
+                <button class="btn btn-secondary" id="exportResults">Export Results</button>
+                <button class="btn btn-primary" id="closeProgress">Done</button>
+            </div>
+        </div>
+
+        <!-- Toast Container -->
+        <div id="toastContainer" class="toast-container"></div>
+    </div>
+
+    <!-- Include PapaParse for CSV parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="js/templates.js"></script>
+    <script src="js/csv.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
